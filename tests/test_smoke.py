@@ -66,3 +66,28 @@ def test_rejects_bad_input():
 def test_list_styles():
     out = _run("--list-styles")
     assert all(name in out for name in REGISTRY)
+
+
+def test_logs_tell_a_story():
+    import itertools, random
+    from gunk.generators.logs import LogGenerator
+    for seed in range(100):
+        lines = list(itertools.islice(LogGenerator(random.Random(seed)).lines(), 400))
+        text = "\n".join(lines)
+        assert "OPERATION" in text and "ACCESS GRANTED" in text and "Disconnected" in text
+        # every op's grant comes after its scan
+        assert text.index("PORT      STATE") < text.index("ACCESS GRANTED")
+
+
+def test_log_trace_only_rises_within_an_operation():
+    import itertools, random, re
+    from gunk.generators.logs import LogGenerator
+    for seed in range(100):
+        last = 0
+        for line in itertools.islice(LogGenerator(random.Random(seed)).lines(), 500):
+            if line.startswith("==== OPERATION"):
+                last = 0
+            m = re.search(r"Trace at (\d+)%", line)
+            if m:
+                assert int(m.group(1)) > last
+                last = int(m.group(1))
