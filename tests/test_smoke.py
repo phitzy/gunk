@@ -91,3 +91,14 @@ def test_log_trace_only_rises_within_an_operation():
             if m:
                 assert int(m.group(1)) > last
                 last = int(m.group(1))
+
+
+def test_hex_dumps_are_well_formed():
+    import itertools, random, re
+    from gunk.generators.hexdump import HexdumpGenerator
+    xxd = re.compile(r"^[0-9a-f]{8,12}: ([0-9a-f]{4} ){7}[0-9a-f]{4}  .{16}$")
+    hexc = re.compile(r"^[0-9a-f]{8,12}  ([0-9a-f]{2} ){7}[0-9a-f]{2}  ([0-9a-f]{2} ){7}[0-9a-f]{2}  \|.{16}\|$")
+    other = re.compile(r"^(\[[*+-]\] .+|\*|[0-9a-f]{8,12}|)$")  # headers, summaries, folds, end offsets
+    for seed in range(100):
+        for line in itertools.islice(HexdumpGenerator(random.Random(seed)).lines(), 300):
+            assert xxd.match(line) or hexc.match(line) or other.match(line), line
