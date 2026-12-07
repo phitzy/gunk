@@ -108,6 +108,14 @@ Press Ctrl+C again to skip it, or use `--no-ending` to quit at once.
 Colour also turns off on its own when output goes to a file or another program,
 or when the `NO_COLOR` environment variable is set. Highlighting turns off with it.
 
+**Info**
+
+| Option | Description |
+|---|---|
+| `-h`, `--help` | Show the help screen and exit. |
+| `-V`, `--version` | Show the version and exit. |
+| `-l`, `--list-styles` | List the styles and exit. |
+
 ### Highlighting
 
 In a terminal, important words stand out from the theme colour:
@@ -122,13 +130,7 @@ In a terminal, important words stand out from the theme colour:
 | bright white | the hidden strings in hex dumps, in both the hex and the text column |
 | faint | comments in generated code |
 
-**Info**
-
-| Option | Description |
-|---|---|
-| `-h`, `--help` | Show the help screen and exit. |
-| `-V`, `--version` | Show the version and exit. |
-| `-l`, `--list-styles` | List the styles and exit. |
+Use `--no-highlight` to turn this off and keep just the theme colour.
 
 ### Styles
 
@@ -138,7 +140,7 @@ In a terminal, important words stand out from the theme colour:
 | `logs` | Timestamped intrusion logs that play out short "operations". |
 | `hex` | Hex dumps of made-up memory and files, with secrets hidden in the noise. |
 | `progress` | Animated progress bars, spinner checklists and key crackers. |
-| `mix` | Random bursts of every style (default). Code always plays out whole functions before switching. |
+| `mix` | Short bursts of every style, switching at random (default). See [`mix`](#mix). |
 
 ### Examples
 
@@ -164,7 +166,7 @@ gunk -s code | head -40
 
 **Tips for filming:** use a full-screen terminal with a dark background, add `-r` so
 the text is visibly typed, and use `--seed` so you can do another take of exactly
-the same output.
+the same output. End the take with Ctrl+C for the CONNECTION TERMINATED sequence.
 
 ### Exit codes
 
@@ -175,6 +177,27 @@ the same output.
 | `130` | Stopped with Ctrl+C (with or without the ending). |
 
 ## What each style does
+
+### `mix`
+
+The default. Rather than one kind of output, `mix` switches between all four
+styles in short bursts, which gives the busy "something big is happening" look:
+
+1. Pick one of `code`, `logs`, `hex` or `progress` at random.
+2. Show a burst of it, aiming for 4–15 lines.
+3. Pick again (it can be the same style) and repeat.
+
+Some things are never cut short:
+
+- **Code** always finishes the function it's in before switching.
+- **Progress animations** (bars, spinners, key crackers) always finish.
+
+Log operations and hex dumps can still be cut partway through. Each style keeps
+its place between bursts, so a log operation cut off after the port scan carries
+on with the break-in the next time `logs` comes up.
+
+`--flavor` fixes the language of the code bursts, and `--seed` repeats the whole
+sequence, including which style comes when.
 
 ### `code`
 
@@ -247,12 +270,13 @@ When output goes to a file or another program, the animation steps are left out
 and only the finished lines are written:
 
 ```
-Injecting mainframe            [################..............]  54.5%  CHECKSUM MISMATCH
-                               [!] retrying from 54.5%...
-Injecting mainframe            [##############################] 100.0%  601.2 KB done
-[*] Brute-forcing 32-bit key for hash 61013777fb58eb65636c12e339914e45
-    MATCH  0xc87e8070  [1,089,290,139 / 4,294,967,296]  25.36%
-[+] Key recovered: 0xc87e8070
+[*] Brute-forcing 48-bit key for hash bf88465f03aded29ab14c256e7d85056
+    MATCH  0xbb5dbc6a3711  [ 12,854,656,780,721 / 281,474,976,710,656]   4.57%
+[+] Key recovered: 0xbb5dbc6a3711
+Extracting satellite uplink    [||||||||||||||||||||||||||||||] 100.0%  10.7 TB done
+Downloading backup tapes       [**************************    ]  89.6%  CONNECTION RESET
+                               [!] retrying from 89.6%...
+Downloading backup tapes       [******************************] 100.0%  537.2 GB done
 ```
 
 ## Project layout
