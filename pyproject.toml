@@ -7,6 +7,19 @@ name = "gunk"
 dynamic = ["version"]
 description = "Generates harmless movie-style 'hacker' text for your terminal."
 requires-python = ">=3.10"
+authors = [
+    {name = "Sean Fitzgerald", email = "phitzsean@gmail.com"},
+]
+maintainers = [
+    {name = "Sean Fitzgerald", email = "phitzsean@gmail.com"},
+]
+readme = "README.md"
+license = "MIT"
+
+[project.urls]
+Homepage = "https://github.com/phitzy/gunk"
+Issues = "https://github.com/phitzy/gunk/issues"
+Repository = "https://github.com/phitzy/gunk.git"
 
 [project.scripts]
 gunk = "gunk.cli:main"

@@ -36,6 +36,9 @@ SECRETS = [
 REGIONS = ["heap", "stack", "vdso", "anon", ".data", ".bss", "mmap"]
 PROCESSES = ["ghostd", "netwatch", "kcryptd", "sentinel", "vaultsvc", "icewall", "authd"]
 
+# bytes.translate table for the text column: printable ASCII as itself, everything else '.'.
+_ASCII = bytes(b if 32 <= b < 127 else ord(".") for b in range(256))
+
 
 class HexdumpGenerator(Generator):
     """Yields hex dumps, one region or file after another."""
@@ -108,8 +111,18 @@ class HexdumpGenerator(Generator):
         return chr(b) if 32 <= b < 127 else "."
 
     def _row(self, address: str, data: bytes, off: int, secret: set[int],
-             sep: Callable[[int], str], ascii_open: str, ascii_close: str) -> Text:
-        """One dump row; bytes that hold a hidden string are marked 'secret' in both columns."""
+             sep: Callable[[int], str], ascii_open: str, ascii_close: str,
+             hex_col: Callable[[bytes], str]) -> Text:
+        """One dump row; bytes that hold a hidden string are marked 'secret' in both columns.
+
+        `hex_col` formats a whole row of bytes the way `sep` spaces them out; it is the
+        fast path for the many rows that hold no secret and so need no style spans.
+        """
+        if secret.isdisjoint(range(off, off + ROW)):
+            chunk = data[off:off + ROW]
+            return Text(f"{address}{hex_col(chunk)}{ascii_open}"
+                        f"{chunk.translate(_ASCII).decode('ascii')}{ascii_close}")
+
         def style(j: int) -> str | None:
             """'secret' if byte `j` of this row is part of a hidden string, else None."""
             return "secret" if off + j in secret else None
@@ -130,7 +143,8 @@ class HexdumpGenerator(Generator):
         for off in range(0, len(data), ROW):
             # bytes in pairs: "4d5a 9000 ..."
             yield self._row(f"{base + off:0{width}x}: ", data, off, secret,
-                            lambda j: " " if j % 2 else "", "  ", "")
+                            lambda j: " " if j % 2 else "", "  ", "",
+                            lambda chunk: chunk.hex(" ", 2))
 
     def _hexdump_c(self, data: bytes, base: int, secret: set[int]) -> Iterator[str]:
         """Rows in `hexdump -C` layout: repeated rows fold into '*'; end offset last."""
@@ -147,5 +161,6 @@ class HexdumpGenerator(Generator):
             prev, folded = chunk, False
             # single bytes, extra gap after the 8th: "4d 5a 90 00 ... 00  77 e3 ..."
             yield self._row(f"{base + off:0{width}x}  ", data, off, secret,
-                            lambda j: "  " if j == 7 else " ", "  |", "|")
+                            lambda j: "  " if j == 7 else " ", "  |", "|",
+                            lambda chunk: f"{chunk[:8].hex(' ')}  {chunk[8:].hex(' ')}")
         yield f"{base + len(data):0{width}x}"
