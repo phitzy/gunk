@@ -1,9 +1,11 @@
-"""Terminal output: colors and typewriter effect."""
+"""Terminal output: colours, typing effect and in-place animation frames."""
 
 from __future__ import annotations
 
 import sys
 import time
+
+from gunk.generators.base import Frame
 
 THEMES = {
     "green": "\033[32m",
@@ -17,15 +19,54 @@ class Renderer:
     def __init__(self, theme: str = "green", speed: float = 0.0, color: bool = True,
                  stream=None) -> None:
         stream = stream if stream is not None else sys.stdout
-        self.color = color and stream.isatty()
+        self.tty = stream.isatty()
+        self.color = color and self.tty
         self.prefix = THEMES.get(theme, "") if self.color else ""
         self.speed = speed  # characters per second; 0 = instant
         self.stream = stream
+        self._frame_len = 0  # length of the frame currently on screen, 0 = none
 
     def line(self, text: str) -> None:
+        if isinstance(text, Frame):
+            self._frame(text)
+            return
+        if self._frame_len:
+            # Finish the animated line: overwrite the last frame instantly.
+            self._overwrite(text)
+            self.stream.write("\n")
+            self.stream.flush()
+            return
+        self._write(text, typed=True)
+        self.stream.write("\n")
+        self.stream.flush()
+
+    def close(self) -> None:
+        """Leave a half-drawn frame on screen and move to a fresh line."""
+        if self._frame_len:
+            self.stream.write("\n")
+            self.stream.flush()
+            self._frame_len = 0
+
+    # ------------------------------------------------------------- internals
+    def _frame(self, frame: Frame) -> None:
+        if not self.tty:  # files and pipes only get finished lines
+            return
+        self._overwrite(frame)
+        self.stream.flush()
+        time.sleep(frame.delay)
+
+    def _overwrite(self, text: str) -> None:
+        # Pad with spaces rather than an erase-line code, so leftovers from a
+        # longer previous frame vanish on any terminal.
+        pad = " " * max(0, self._frame_len - len(text))
+        self.stream.write("\r")
+        self._write(text + pad, typed=False)
+        self._frame_len = len(text) if isinstance(text, Frame) else 0
+
+    def _write(self, text: str, typed: bool) -> None:
         if self.prefix:
             self.stream.write(self.prefix)
-        if self.speed > 0:
+        if typed and self.speed > 0:
             delay = 1.0 / self.speed
             for ch in text:
                 self.stream.write(ch)
@@ -35,8 +76,5 @@ class Renderer:
             self.stream.write(text)
         if self.prefix:
             self.stream.write(RESET)
-        self.stream.write("\n")
-        self.stream.flush()
 
     # TODO: highlight keywords (e.g. ACCESS GRANTED in bold red)
-    # TODO: line-at-a-time jitter so it "feels" like real compile output

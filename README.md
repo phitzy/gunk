@@ -82,7 +82,7 @@ With no options, `gunk` mixes every style and runs until you press **Ctrl+C**.
 
 | Option | Value | Default | Description |
 |---|---|---|---|
-| `-n`, `--lines` | whole number | `0` (forever) | Stop after this many lines. |
+| `-n`, `--lines` | whole number | `0` (forever) | Stop after this many lines. Animation steps don't count, so it never stops halfway through a progress bar. |
 | `-r`, `--rate` | characters per second | `0` (instant) | Type the output out character by character, like someone typing. Try `300`–`1000`. |
 | `--seed` | any whole number | random | Makes a run repeatable: the same seed and options always print the same text. |
 
@@ -111,7 +111,7 @@ or when the `NO_COLOR` environment variable is set.
 | `code` | Fake source code in C, Python or assembly. |
 | `logs` | Timestamped intrusion logs that play out short "operations". |
 | `hex` | Hex dumps of made-up memory and files, with secrets hidden in the noise. |
-| `progress` | `DECRYPTING [####      ] 40%` progress bars. |
+| `progress` | Animated progress bars, spinner checklists and key crackers. |
 | `mix` | Random bursts of every style (default). |
 
 ### Examples
@@ -206,7 +206,28 @@ Each dump is either a "file" or a "memory region" of a made-up process:
 
 ### `progress`
 
-A basic version for now: progress bars that print one line per step.
+Animated scenes that redraw in place:
+
+- **Progress bars:** `Decrypting vault index [########......] 54.5%` with a running
+  size and ETA. Sometimes a bar fails ("CHECKSUM MISMATCH") and retries from where
+  it broke, or hangs at 99% for a tense moment.
+- **Checklists:** numbered steps, each with a spinning `|/-\` that turns into
+  `[ OK ]`, `[WARN]` or `[SKIP]`.
+- **Brute-force counters:** random keys flicker past with a running count until
+  a `MATCH` and "Key recovered".
+
+The animation plays at its own pace, even with the default instant `--rate`.
+When output goes to a file or another program, the animation steps are left out
+and only the finished lines are written:
+
+```
+Injecting mainframe            [################..............]  54.5%  CHECKSUM MISMATCH
+                               [!] retrying from 54.5%...
+Injecting mainframe            [##############################] 100.0%  601.2 KB done
+[*] Brute-forcing 32-bit key for hash 61013777fb58eb65636c12e339914e45
+    MATCH  0xc87e8070  [1,089,290,139 / 4,294,967,296]  25.36%
+[+] Key recovered: 0xc87e8070
+```
 
 ## Project layout
 
@@ -219,7 +240,7 @@ src/gunk/
   vocab.py               word lists and fake IPs, hostnames and hashes
   generators/
     __init__.py          REGISTRY: style name -> generator class
-    base.py              Generator base class
+    base.py              Generator base class, Frame (animation step), take_lines
     code.py              code style
     logs.py              logs style
     hexdump.py           hex style
@@ -232,6 +253,9 @@ tests/
 
 1. Create a file in `src/gunk/generators/` with a subclass of `Generator`. Set `name`
    and `description`, and make `lines()` yield one line of text at a time, forever.
+   For animation, yield `Frame(text, delay=...)` for each step and a plain string
+   for the finished line. The renderer draws frames in place and leaves them out
+   of files.
 2. Add the class to `REGISTRY` in `src/gunk/generators/__init__.py`.
 
 The new style then works with `--style` and appears in `--help`, `--list-styles`
@@ -257,11 +281,11 @@ In PowerShell, set `$env:PYTHONPATH = "src"` first. If you installed with
 - `code` style: C, Python and assembly
 - `logs` style: timestamped operations
 - `hex` style: file and memory dumps in two layouts
+- `progress` style: animated bars, checklists and brute-force counters
 
 **Next**
 
 - `hex`: highlight the hidden strings in colour
-- `progress`: bars that redraw in place instead of printing a new line per step
 - Highlight key words such as ACCESS GRANTED in bold or a different colour
 - A dramatic "CONNECTION TERMINATED" ending on Ctrl+C
 - In `mix` mode, let code play out whole functions instead of cutting them off mid-way

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import errno
-import itertools
 import os
 import random
 import sys
@@ -12,6 +11,7 @@ from collections.abc import Iterator
 
 from gunk import __version__
 from gunk.generators import REGISTRY, Generator
+from gunk.generators.base import take_lines
 from gunk.generators.code import CodeGenerator
 from gunk.render import THEMES, Renderer
 
@@ -130,7 +130,7 @@ def mixed(rng: random.Random, flavor: str | None = None) -> Iterator[str]:
     gens = {name: make_generator(name, rng, flavor).lines() for name in REGISTRY}
     names = list(gens)
     while True:
-        yield from itertools.islice(gens[rng.choice(names)], rng.randint(4, 15))
+        yield from take_lines(gens[rng.choice(names)], rng.randint(4, 15))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -149,14 +149,16 @@ def main(argv: list[str] | None = None) -> int:
     else:
         stream = make_generator(args.style, rng, args.flavor).lines()
     if args.lines:
-        stream = itertools.islice(stream, args.lines)
+        stream = take_lines(stream, args.lines)
 
     color = not args.no_color and "NO_COLOR" not in os.environ
     out = Renderer(theme=args.theme, speed=args.rate, color=color)
     try:
         for line in stream:
             out.line(line)
+        out.close()
     except KeyboardInterrupt:
+        out.close()
         out.line("")  # TODO: dramatic "CONNECTION TERMINATED" exit
         return 130
     except OSError as exc:

@@ -102,3 +102,47 @@ def test_hex_dumps_are_well_formed():
     for seed in range(100):
         for line in itertools.islice(HexdumpGenerator(random.Random(seed)).lines(), 300):
             assert xxd.match(line) or hexc.match(line) or other.match(line), line
+
+
+class _FakeTTY(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def test_renderer_draws_frames_in_place_on_a_terminal():
+    from gunk.generators.base import Frame
+    from gunk.render import Renderer
+    out = _FakeTTY()
+    r = Renderer(color=False, stream=out)
+    r.line(Frame("loading 10%", delay=0))
+    r.line(Frame("loading 9%", delay=0))
+    r.line("done")
+    r.line("next")
+    assert out.getvalue() == "\rloading 10%\rloading 9% \rdone      \nnext\n"
+
+
+def test_renderer_skips_frames_in_files():
+    from gunk.generators.base import Frame
+    from gunk.render import Renderer
+    out = io.StringIO()
+    r = Renderer(color=False, stream=out)
+    r.line(Frame("loading", delay=0))
+    r.line("done")
+    assert out.getvalue() == "done\n"
+
+
+def test_take_lines_ignores_frames_and_never_stops_mid_animation():
+    from gunk.generators.base import Frame, take_lines
+    stream = ["a", Frame("1"), Frame("2"), "b", Frame("3"), "c"]
+    assert list(take_lines(stream, 2)) == ["a", Frame("1"), Frame("2"), "b"]
+
+
+def test_progress_scenes_finish():
+    import itertools, random
+    from gunk.generators.base import Frame
+    from gunk.generators.progress import ProgressGenerator
+    for seed in range(100):
+        lines = list(itertools.islice(ProgressGenerator(random.Random(seed)).lines(), 2000))
+        plain = [l for l in lines if not isinstance(l, Frame)]
+        assert any("100.0%" in l or "[+]" in l for l in plain)
+        assert all(len(l) < 120 for l in lines)
