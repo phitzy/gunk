@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "gunk"
-version = "0.1.0"
+dynamic = ["version"]
 description = "Generates harmless movie-style 'hacker' text for your terminal."
 requires-python = ">=3.10"
 
 [project.scripts]
 gunk = "gunk.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "gunk.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
