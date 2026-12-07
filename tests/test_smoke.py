@@ -74,7 +74,7 @@ def test_logs_tell_a_story():
     for seed in range(100):
         lines = list(itertools.islice(LogGenerator(random.Random(seed)).lines(), 400))
         text = "\n".join(lines)
-        assert "OPERATION" in text and "ACCESS GRANTED" in text and "Disconnected" in text
+        assert "Resolving" in text and "ACCESS GRANTED" in text and "Disconnected" in text
         # every op's grant comes after its scan
         assert text.index("PORT      STATE") < text.index("ACCESS GRANTED")
 
@@ -85,7 +85,7 @@ def test_log_trace_only_rises_within_an_operation():
     for seed in range(100):
         last = 0
         for line in itertools.islice(LogGenerator(random.Random(seed)).lines(), 500):
-            if line.startswith("==== OPERATION"):
+            if "] [*]    Resolving " in line:  # each operation starts here
                 last = 0
             m = re.search(r"Trace at (\d+)%", line)
             if m:

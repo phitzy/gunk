@@ -24,8 +24,6 @@ TECHNIQUES = ["buffer overflow", "SQL injection", "packet spoofing", "handshake 
 DENIALS = ["ACCESS DENIED", "AUTH FAILED", "CONNECTION REFUSED", "FIREWALL BLOCKED",
            "SIGNATURE MISMATCH", "HANDSHAKE TIMEOUT"]
 
-CODENAME_A = ["NIGHT", "BLACK", "SILENT", "IRON", "GHOST", "CRIMSON", "ZERO", "NEON", "COLD"]
-CODENAME_B = ["FALL", "ORCHID", "VIPER", "LANTERN", "HARBOR", "WIRE", "SPARROW", "STATIC"]
 
 FILES = ["payroll", "blueprints", "launch_codes", "keys", "dossier", "satellite_ephemeris",
          "project_x", "user_db", "backup", "shadow_ledger"]
@@ -88,10 +86,8 @@ class LogGenerator(Generator):
     # ---------------------------------------------------------------- scenes
     def _operation(self) -> Iterator[str]:
         r = self.rng
-        codename = f"{r.choice(CODENAME_A)}{r.choice(CODENAME_B)}"
         host, ip = vocab.fake_host(r), vocab.fake_ip(r)
         self._trace = 0
-        yield f"==== OPERATION {codename} ===="
         yield from self._recon(host, ip)
         port = yield from self._scan(ip)
         yield from self._breach(port)

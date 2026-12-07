@@ -7,7 +7,6 @@ intrusion logs, hex dumps and progress bars, like the screens in films and TV sh
 Use it for video backgrounds, props, screensavers or just for fun.
 
 ```
-==== OPERATION IRONORCHID ====
 [08:48:51.548] [*]    Resolving firewall-08.example...
 [08:48:52.244] [+]    Target acquired: firewall-08.example (203.0.113.44)
 [08:48:52.704] [*]    Scanning 203.0.113.44 (5k ports)...
@@ -181,7 +180,7 @@ weighted towards C.
 
 ### `logs`
 
-The logs play out "operations", each with a codename:
+The logs play out one "operation" after another, separated by a blank line:
 
 1. **Recon:** resolve the target, then route through a chain of proxies.
 2. **Port scan:** a port/state/service table. There's always a way in.
