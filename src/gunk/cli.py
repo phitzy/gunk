@@ -110,6 +110,8 @@ def build_parser() -> argparse.ArgumentParser:
     look.add_argument("-t", "--theme", choices=list(THEMES), default="green", metavar="THEME",
                       help="colour theme: %(choices)s (default: %(default)s)")
     look.add_argument("--no-color", action="store_true", help="plain text, no colour codes")
+    look.add_argument("--no-highlight", action="store_true",
+                      help="don't pick out keywords like ACCESS GRANTED")
 
     info = p.add_argument_group("info")
     info.add_argument("-h", "--help", action="help", help="show this help and exit")
@@ -152,7 +154,8 @@ def main(argv: list[str] | None = None) -> int:
         stream = take_lines(stream, args.lines)
 
     color = not args.no_color and "NO_COLOR" not in os.environ
-    out = Renderer(theme=args.theme, speed=args.rate, color=color)
+    out = Renderer(theme=args.theme, speed=args.rate, color=color,
+                   highlight=not args.no_highlight)
     try:
         for line in stream:
             out.line(line)

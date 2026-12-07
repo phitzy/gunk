@@ -5,6 +5,7 @@ from __future__ import annotations
 import sys
 import time
 
+from gunk import highlight
 from gunk.generators.base import Frame
 
 THEMES = {
@@ -17,11 +18,12 @@ RESET = "\033[0m"
 
 class Renderer:
     def __init__(self, theme: str = "green", speed: float = 0.0, color: bool = True,
-                 stream=None) -> None:
+                 stream=None, highlight: bool = True) -> None:
         stream = stream if stream is not None else sys.stdout
         self.tty = stream.isatty()
         self.color = color and self.tty
         self.prefix = THEMES.get(theme, "") if self.color else ""
+        self.highlight = highlight and self.color
         self.speed = speed  # characters per second; 0 = instant
         self.stream = stream
         self._frame_len = 0  # length of the frame currently on screen, 0 = none
@@ -60,21 +62,27 @@ class Renderer:
         # longer previous frame vanish on any terminal.
         pad = " " * max(0, self._frame_len - len(text))
         self.stream.write("\r")
-        self._write(text + pad, typed=False)
+        self._write(text, typed=False)
+        self.stream.write(pad)
         self._frame_len = len(text) if isinstance(text, Frame) else 0
 
     def _write(self, text: str, typed: bool) -> None:
+        pieces = highlight.segments(text) if self.highlight else [(text, None)]
+        styled = any(style for _, style in pieces)
         if self.prefix:
             self.stream.write(self.prefix)
-        if typed and self.speed > 0:
-            delay = 1.0 / self.speed
-            for ch in text:
-                self.stream.write(ch)
-                self.stream.flush()
-                time.sleep(delay)
-        else:
-            self.stream.write(text)
-        if self.prefix:
+        for chunk, style in pieces:
+            if style:
+                self.stream.write(highlight.STYLES[style])
+            if typed and self.speed > 0:
+                delay = 1.0 / self.speed
+                for ch in chunk:
+                    self.stream.write(ch)
+                    self.stream.flush()
+                    time.sleep(delay)
+            else:
+                self.stream.write(chunk)
+            if style:  # back to the plain theme colour
+                self.stream.write(RESET + self.prefix)
+        if self.prefix or styled:
             self.stream.write(RESET)
-
-    # TODO: highlight keywords (e.g. ACCESS GRANTED in bold red)

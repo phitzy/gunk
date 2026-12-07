@@ -64,7 +64,7 @@ In the rest of this README, `gunk` and `python -m gunk` are interchangeable.
 ## Usage
 
 ```
-gunk [-s STYLE] [-f LANG] [-n N] [-r CPS] [--seed N] [-t THEME] [--no-color] [-h] [-V] [-l]
+gunk [-s STYLE] [-f LANG] [-n N] [-r CPS] [--seed N] [-t THEME] [--no-color] [--no-highlight] [-h] [-V] [-l]
 ```
 
 With no options, `gunk` mixes every style and runs until you press **Ctrl+C**.
@@ -92,9 +92,23 @@ With no options, `gunk` mixes every style and runs until you press **Ctrl+C**.
 |---|---|---|---|
 | `-t`, `--theme` | `green`, `amber`, `mono` | `green` | Text colour. `mono` uses your terminal's normal colour. |
 | `--no-color` | | | Plain text with no colour codes. |
+| `--no-highlight` | | | Keep the theme colour but don't pick out keywords (see [Highlighting](#highlighting)). |
 
 Colour also turns off on its own when output goes to a file or another program,
-or when the `NO_COLOR` environment variable is set.
+or when the `NO_COLOR` environment variable is set. Highlighting turns off with it.
+
+### Highlighting
+
+In a terminal, important words stand out from the theme colour:
+
+| Looks like | Used for |
+|---|---|
+| reverse video | **ACCESS GRANTED**, `MATCH`, "Key found", "Key recovered" |
+| bold red | denials and failures: ACCESS DENIED, FIREWALL BLOCKED, CHECKSUM MISMATCH, `[-]`, ... |
+| bold yellow | warnings: `[!]`, `[WARN]`, "Trace at 97%", "Intrusion detection alerted" |
+| bold | success: `[+]`, `[ OK ]`, "done", "Foothold established" |
+| bright white | the hidden strings in hex dumps, in both the hex and the text column |
+| faint | comments in generated code |
 
 **Info**
 
@@ -236,11 +250,12 @@ pyproject.toml           package metadata; defines the `gunk` command
 src/gunk/
   __main__.py            lets you run `python -m gunk`
   cli.py                 options, help screen and main loop
-  render.py              colour themes and the typing effect
+  render.py              colour themes, typing effect and animation frames
+  highlight.py           keyword rules and highlight styles
   vocab.py               word lists and fake IPs, hostnames and hashes
   generators/
     __init__.py          REGISTRY: style name -> generator class
-    base.py              Generator base class, Frame (animation step), take_lines
+    base.py              Generator base class, Text/Frame line types, helpers
     code.py              code style
     logs.py              logs style
     hexdump.py           hex style
@@ -256,6 +271,10 @@ tests/
    For animation, yield `Frame(text, delay=...)` for each step and a plain string
    for the finished line. The renderer draws frames in place and leaves them out
    of files.
+   To style part of a line, yield `Text(line, spans=[(start, end, "secret")])` or
+   build one with `compose([(text, style_or_None), ...])`. Style names are in
+   `STYLES` in `src/gunk/highlight.py`. Keyword rules in the same file apply to
+   every style automatically.
 2. Add the class to `REGISTRY` in `src/gunk/generators/__init__.py`.
 
 The new style then works with `--style` and appears in `--help`, `--list-styles`
@@ -282,10 +301,9 @@ In PowerShell, set `$env:PYTHONPATH = "src"` first. If you installed with
 - `logs` style: timestamped operations
 - `hex` style: file and memory dumps in two layouts
 - `progress` style: animated bars, checklists and brute-force counters
+- Highlighting: keywords, hidden strings in hex dumps, faint code comments
 
 **Next**
 
-- `hex`: highlight the hidden strings in colour
-- Highlight key words such as ACCESS GRANTED in bold or a different colour
 - A dramatic "CONNECTION TERMINATED" ending on Ctrl+C
 - In `mix` mode, let code play out whole functions instead of cutting them off mid-way

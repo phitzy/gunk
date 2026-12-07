@@ -10,7 +10,7 @@ import random
 from collections.abc import Iterator
 
 from gunk import vocab
-from gunk.generators.base import Generator
+from gunk.generators.base import Generator, Text
 
 INDENT = "    "
 MAX_DEPTH = 3
@@ -23,7 +23,7 @@ COMMENTS = [
     "this should never happen",
     "do NOT touch this",
     "magic number, ask Kev",
-    "if this fails we're done",
+    "exception not checked?",
     "disable the trace before they notice",
     "zero-day: still unpatched?",
     "rotate keys every 3 cycles",
@@ -68,6 +68,11 @@ class CodeGenerator(Generator):
 
     def _comment(self, marker: str) -> str:
         return f"{marker} {self.rng.choice(COMMENTS)}"
+
+    def _commented(self, code: str, marker: str) -> Text:
+        """`code` followed by a comment, with the comment marked dim."""
+        line = code + self._comment(marker)
+        return Text(line, [(len(code), len(line), "dim")])
 
     # ---------------------------------------------------------------------- C
     def _c_file(self) -> Iterator[str]:
@@ -114,7 +119,7 @@ class CodeGenerator(Generator):
             if depth < MAX_DEPTH and roll < 0.25:
                 yield from self._c_control(depth)
             elif roll < 0.35:
-                yield f"{pad}{self._comment('//')}"
+                yield self._commented(pad, "//")
             else:
                 yield pad + self._c_statement()
 
@@ -193,7 +198,7 @@ class CodeGenerator(Generator):
                     yield f"{pad}except {r.choice(['TimeoutError', 'ConnectionResetError', 'PermissionError'])}:"
                     yield f"{pad}{INDENT}{vocab.identifier(r)}()"
             elif roll < 0.35:
-                yield f"{pad}{self._comment('#')}"
+                yield self._commented(pad, "#")
             else:
                 yield pad + self._py_statement()
 
@@ -238,8 +243,6 @@ class CodeGenerator(Generator):
                     f"jnz     _{label}",
                 ])
                 line = f"{INDENT}{op}"
-                if r.random() < 0.2:
-                    line = f"{line:<32}{self._comment(';')}"
-                yield line
+                yield self._commented(f"{line:<32}", ";") if r.random() < 0.2 else line
             yield f"{INDENT}ret"
             yield ""

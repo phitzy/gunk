@@ -8,10 +8,10 @@ xxd and `hexdump -C` (which folds repeated rows into '*', like the real tool).
 from __future__ import annotations
 
 import random
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
 from gunk import vocab
-from gunk.generators.base import Generator
+from gunk.generators.base import Generator, Text, compose
 
 ROW = 16
 
@@ -56,17 +56,17 @@ class HexdumpGenerator(Generator):
             label, sig = r.choice(SIGNATURES)
             name = f"{r.choice(['payload', 'dump', 'core', 'cache', 'vault', 'blob'])}_{r.randint(1, 99):02d}.bin"
             yield f"[*] Reading {name} ({size} bytes): {label}"
-            data, found = self._fill(size, start=sig)
+            data, found, secret = self._fill(size, start=sig)
             base = 0
         else:
             proc = r.choice(PROCESSES)
             base = r.randrange(0x7F00_0000_0000, 0x7FFF_FFFF_F000) & ~0xFFF
             yield (f"[*] Dumping {r.choice(REGIONS)} of {proc} (pid {r.randint(100, 65535)}) "
                    f"at 0x{base:012x}, {size} bytes")
-            data, found = self._fill(size)
+            data, found, secret = self._fill(size)
 
         layout = self._hexdump_c if r.random() < 0.5 else self._xxd
-        yield from layout(data, base)
+        yield from layout(data, base, secret)
 
         if found:
             shown = ", ".join(f'"{s}"' for s in found[:3])
@@ -74,11 +74,15 @@ class HexdumpGenerator(Generator):
         else:
             yield f"[-] No strings found. Entropy {r.uniform(7.2, 7.99):.2f} bits/byte: encrypted?"
 
-    def _fill(self, size: int, start: bytes = b"") -> tuple[bytes, list[str]]:
-        """Random bytes with interesting chunks dropped in. Returns (data, strings placed)."""
+    def _fill(self, size: int, start: bytes = b"") -> tuple[bytes, list[str], set[int]]:
+        """Random bytes with interesting chunks dropped in.
+
+        Returns (data, strings placed, indexes of the bytes holding those strings).
+        """
         r = self.rng
         buf = bytearray(start)
         found: list[str] = []
+        secret: set[int] = set()
         while len(buf) < size:
             roll = r.random()
             if roll < 0.12:  # zero padding, row-aligned so hexdump -C can fold it
@@ -88,24 +92,42 @@ class HexdumpGenerator(Generator):
             elif roll < 0.32:  # a readable string
                 text = r.choice([r.choice(SECRETS), vocab.fake_host(r), vocab.fake_ip(r)])
                 found.append(text)
+                secret.update(range(len(buf), len(buf) + len(text)))
                 buf += text.encode() + b"\x00"
             else:  # noise
                 buf += bytes(r.randrange(256) for _ in range(r.randint(8, 48)))
-        return bytes(buf[:size]), [s for s in found if s.encode() in buf[:size]]
+        found = [s for s in found if s.encode() in buf[:size]]
+        return bytes(buf[:size]), found, {i for i in secret if i < size}
 
     # ---------------------------------------------------------------- layouts
     @staticmethod
-    def _ascii(chunk: bytes) -> str:
-        return "".join(chr(b) if 32 <= b < 127 else "." for b in chunk)
+    def _char(b: int) -> str:
+        return chr(b) if 32 <= b < 127 else "."
 
-    def _xxd(self, data: bytes, base: int) -> Iterator[str]:
+    def _row(self, address: str, data: bytes, off: int, secret: set[int],
+             sep: Callable[[int], str], ascii_open: str, ascii_close: str) -> Text:
+        """One dump row; bytes that hold a hidden string are marked 'secret' in both columns."""
+        def style(j: int) -> str | None:
+            return "secret" if off + j in secret else None
+
+        parts: list[tuple[str, str | None]] = [(address, None)]
+        for j in range(ROW):
+            parts.append((f"{data[off + j]:02x}", style(j)))
+            if j < ROW - 1:
+                parts.append((sep(j), None))
+        parts.append((ascii_open, None))
+        parts += [(self._char(data[off + j]), style(j)) for j in range(ROW)]
+        parts.append((ascii_close, None))
+        return compose(parts)
+
+    def _xxd(self, data: bytes, base: int, secret: set[int]) -> Iterator[str]:
         width = 12 if base else 8
         for off in range(0, len(data), ROW):
-            chunk = data[off:off + ROW]
-            hexpart = " ".join(chunk[i:i + 2].hex() for i in range(0, ROW, 2))
-            yield f"{base + off:0{width}x}: {hexpart}  {self._ascii(chunk)}"
+            # bytes in pairs: "4d5a 9000 ..."
+            yield self._row(f"{base + off:0{width}x}: ", data, off, secret,
+                            lambda j: " " if j % 2 else "", "  ", "")
 
-    def _hexdump_c(self, data: bytes, base: int) -> Iterator[str]:
+    def _hexdump_c(self, data: bytes, base: int, secret: set[int]) -> Iterator[str]:
         width = 12 if base else 8
         prev = None
         folded = False
@@ -117,7 +139,7 @@ class HexdumpGenerator(Generator):
                     folded = True
                 continue
             prev, folded = chunk, False
-            left = " ".join(f"{b:02x}" for b in chunk[:8])
-            right = " ".join(f"{b:02x}" for b in chunk[8:])
-            yield f"{base + off:0{width}x}  {left}  {right}  |{self._ascii(chunk)}|"
+            # single bytes, extra gap after the 8th: "4d 5a 90 00 ... 00  77 e3 ..."
+            yield self._row(f"{base + off:0{width}x}  ", data, off, secret,
+                            lambda j: "  " if j == 7 else " ", "  |", "|")
         yield f"{base + len(data):0{width}x}"

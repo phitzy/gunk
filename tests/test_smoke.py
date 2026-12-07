@@ -146,3 +146,50 @@ def test_progress_scenes_finish():
         plain = [l for l in lines if not isinstance(l, Frame)]
         assert any("100.0%" in l or "[+]" in l for l in plain)
         assert all(len(l) < 120 for l in lines)
+
+
+def test_keyword_rules():
+    from gunk.highlight import segments
+    styled = {chunk: style for chunk, style in segments(
+        "[01:02:03.004] [+]    ACCESS GRANTED: ssh shell. ACCESS DENIED. [!] Trace at 40%")}
+    assert styled["ACCESS GRANTED"] == "hot"
+    assert styled["ACCESS DENIED"] == "bad"
+    assert styled["[+]"] == "good"
+    assert styled["[!]"] == "warn" and styled["Trace at 40%"] == "warn"
+    assert all(style != "hot" for _, style in segments("SIGNATURE MISMATCH"))
+
+
+def test_generator_spans_beat_keyword_rules():
+    from gunk.generators.base import Text
+    from gunk.highlight import segments
+    assert segments(Text("// ACCESS GRANTED", [(0, 17, "dim")])) == [("// ACCESS GRANTED", "dim")]
+
+
+def test_renderer_highlight_on_and_off():
+    from gunk.highlight import STYLES
+    from gunk.render import RESET, Renderer
+    on, off = _FakeTTY(), _FakeTTY()
+    Renderer(stream=on).line("[+] ACCESS GRANTED")
+    Renderer(stream=off, highlight=False).line("[+] ACCESS GRANTED")
+    assert STYLES["hot"] in on.getvalue() and on.getvalue().endswith(RESET + "\n")
+    assert STYLES["hot"] not in off.getvalue()
+
+
+def test_no_color_means_no_escape_codes():
+    out = _run("--lines", "300", "--seed", "8")  # _run passes --no-color
+    assert "\033" not in out
+
+
+def test_hex_secret_marks_cover_the_hidden_strings():
+    import itertools, random
+    from gunk.generators.hexdump import HexdumpGenerator
+    marked = 0
+    for seed in range(50):
+        for line in itertools.islice(HexdumpGenerator(random.Random(seed)).lines(), 300):
+            for s, e, style in getattr(line, "spans", ()):
+                assert style == "secret"
+                chunk = line[s:e]
+                # hex digits, or the readable characters of the string itself
+                assert chunk.isprintable(), chunk
+                marked += 1
+    assert marked > 100
