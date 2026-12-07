@@ -27,6 +27,7 @@ class Renderer:
         self.speed = speed  # characters per second; 0 = instant
         self.stream = stream
         self._frame_len = 0  # length of the frame currently on screen, 0 = none
+        self._mid_line = False  # True while a line is being typed out
 
     def line(self, text: str) -> None:
         if isinstance(text, Frame):
@@ -38,16 +39,23 @@ class Renderer:
             self.stream.write("\n")
             self.stream.flush()
             return
+        self._mid_line = True
         self._write(text, typed=True)
         self.stream.write("\n")
         self.stream.flush()
+        self._mid_line = False
 
     def close(self) -> None:
-        """Leave a half-drawn frame on screen and move to a fresh line."""
-        if self._frame_len:
+        """Tidy up after an interruption: reset colours, and leave whatever was
+        half-drawn (a frame, or a line cut off while typing) on screen, then move
+        to a fresh line."""
+        if self.color:
+            self.stream.write(RESET)
+        if self._frame_len or self._mid_line:
             self.stream.write("\n")
-            self.stream.flush()
             self._frame_len = 0
+            self._mid_line = False
+        self.stream.flush()
 
     # ------------------------------------------------------------- internals
     def _frame(self, frame: Frame) -> None:

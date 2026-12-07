@@ -63,10 +63,21 @@ In the rest of this README, `gunk` and `python -m gunk` are interchangeable.
 ## Usage
 
 ```
-gunk [-s STYLE] [-f LANG] [-n N] [-r CPS] [--seed N] [-t THEME] [--no-color] [--no-highlight] [-h] [-V] [-l]
+gunk [-s STYLE] [-f LANG] [-n N] [-r CPS] [--seed N] [--no-ending] [-t THEME] [--no-color] [--no-highlight] [-h] [-V] [-l]
 ```
 
 With no options, `gunk` mixes every style and runs until you press **Ctrl+C**.
+Ctrl+C plays a short shutdown sequence, about a second long:
+
+```
+[!] Interrupt received: aborting session
+[*] Closing 6 tunnels .............. [ OK ]
+[*] Zeroing memory ................. [ OK ]
+[*] Wiping session keys ............ [ OK ]
+[-] CONNECTION TERMINATED
+```
+
+Press Ctrl+C again to skip it, or use `--no-ending` to quit at once.
 
 ### Options
 
@@ -84,6 +95,7 @@ With no options, `gunk` mixes every style and runs until you press **Ctrl+C**.
 | `-n`, `--lines` | whole number | `0` (forever) | Stop after this many lines. Animation steps don't count, so it never stops halfway through a progress bar. |
 | `-r`, `--rate` | characters per second | `0` (instant) | Type the output out character by character, like someone typing. Try `300`–`1000`. |
 | `--seed` | any whole number | random | Makes a run repeatable: the same seed and options always print the same text. |
+| `--no-ending` | | | On Ctrl+C, quit at once instead of playing the CONNECTION TERMINATED sequence. |
 
 **Appearance**
 
@@ -102,6 +114,7 @@ In a terminal, important words stand out from the theme colour:
 
 | Looks like | Used for |
 |---|---|
+| red reverse video | **CONNECTION TERMINATED** |
 | reverse video | **ACCESS GRANTED**, `MATCH`, "Key found", "Key recovered" |
 | bold red | denials and failures: ACCESS DENIED, FIREWALL BLOCKED, CHECKSUM MISMATCH, `[-]`, ... |
 | bold yellow | warnings: `[!]`, `[WARN]`, "Trace at 97%", "Intrusion detection alerted" |
@@ -159,7 +172,7 @@ the same output.
 |---|---|
 | `0` | Finished normally, or the program reading the output closed (e.g. `head`). |
 | `2` | Bad option or value. The error message says which. |
-| `130` | Stopped with Ctrl+C. |
+| `130` | Stopped with Ctrl+C (with or without the ending). |
 
 ## What each style does
 
@@ -251,6 +264,7 @@ src/gunk/
   cli.py                 options, help screen and main loop
   render.py              colour themes, typing effect and animation frames
   highlight.py           keyword rules and highlight styles
+  ending.py              the Ctrl+C shutdown sequence
   vocab.py               word lists and fake IPs, hostnames and hashes
   generators/
     __init__.py          REGISTRY: style name -> generator class
@@ -301,8 +315,8 @@ In PowerShell, set `$env:PYTHONPATH = "src"` first. If you installed with
 - `hex` style: file and memory dumps in two layouts
 - `progress` style: animated bars, checklists and brute-force counters
 - Highlighting: keywords, hidden strings in hex dumps, faint code comments
+- CONNECTION TERMINATED ending on Ctrl+C
 
 **Next**
 
-- A dramatic "CONNECTION TERMINATED" ending on Ctrl+C
 - In `mix` mode, let code play out whole functions instead of cutting them off mid-way

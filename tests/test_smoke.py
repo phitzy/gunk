@@ -193,3 +193,50 @@ def test_hex_secret_marks_cover_the_hidden_strings():
                 assert chunk.isprintable(), chunk
                 marked += 1
     assert marked > 100
+
+
+def _interrupting(*lines):
+    """A fake stream that yields some lines, then acts as if Ctrl+C was pressed."""
+    def gen(*_args, **_kwargs):
+        yield from lines
+        raise KeyboardInterrupt
+    return gen
+
+
+def _run_interrupted(monkeypatch, *args):
+    import gunk.cli
+    monkeypatch.setattr(gunk.cli, "mixed", _interrupting("line one", "line two"))
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = main([*args, "--no-color"])
+    return code, buf.getvalue()
+
+
+def test_ctrl_c_plays_the_ending(monkeypatch):
+    code, out = _run_interrupted(monkeypatch)
+    assert code == 130
+    lines = out.splitlines()
+    assert lines[:2] == ["line one", "line two"]
+    assert "Interrupt received" in out
+    assert lines[-1] == "[-] CONNECTION TERMINATED"
+
+
+def test_no_ending_quits_at_once(monkeypatch):
+    code, out = _run_interrupted(monkeypatch, "--no-ending")
+    assert code == 130 and out == "line one\nline two\n"
+
+
+def test_second_ctrl_c_skips_the_rest_of_the_ending(monkeypatch):
+    import gunk.cli
+    monkeypatch.setattr(gunk.cli, "ending", _interrupting("", "[!] Interrupt received"))
+    code, out = _run_interrupted(monkeypatch)
+    assert code == 130 and "CONNECTION TERMINATED" not in out
+
+
+def test_close_resets_colour_and_finishes_a_cut_off_line():
+    from gunk.render import RESET, Renderer
+    out = _FakeTTY()
+    r = Renderer(stream=out)
+    r._mid_line = True  # as if Ctrl+C hit while a line was being typed
+    r.close()
+    assert out.getvalue() == RESET + "\n"

@@ -17,6 +17,7 @@ from gunk.generators.progress import FAILURES
 # 'good' and 'dim' stay in the theme colour, only brighter or fainter.
 STYLES = {
     "hot": "\033[1;7m",      # bold, reverse video: ACCESS GRANTED
+    "alarm": "\033[1;7;91m",  # bold, reverse video in red: CONNECTION TERMINATED
     "bad": "\033[1;91m",     # bold bright red: denials and failures
     "warn": "\033[1;93m",    # bold bright yellow: warnings, trace levels
     "good": "\033[1m",       # bold: success tags
@@ -31,6 +32,7 @@ def _words(*words: str) -> str:
 
 # First matching rule wins where rules overlap.
 RULES: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"CONNECTION TERMINATED"), "alarm"),
     (re.compile(r"ACCESS GRANTED|Key recovered|Key found|\bMATCH\b"), "hot"),
     (re.compile(_words(*DENIALS, *FAILURES, "[-]")), "bad"),
     (re.compile(r"\[!\]|\[WARN\]|Trace at \d+%|Intrusion detection alerted"), "warn"),

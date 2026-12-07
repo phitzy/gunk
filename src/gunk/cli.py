@@ -10,6 +10,7 @@ import sys
 from collections.abc import Iterator
 
 from gunk import __version__
+from gunk.ending import ending
 from gunk.generators import REGISTRY, Generator
 from gunk.generators.base import take_lines
 from gunk.generators.code import CodeGenerator
@@ -105,6 +106,8 @@ def build_parser() -> argparse.ArgumentParser:
                       metavar="CPS", help="type out at CPS characters per second (default: 0, instant)")
     play.add_argument("--seed", type=int, default=None, metavar="N",
                       help="seed the randomness so a run can be repeated exactly")
+    play.add_argument("--no-ending", action="store_true",
+                      help="on Ctrl+C, quit at once instead of playing CONNECTION TERMINATED")
 
     look = p.add_argument_group("appearance")
     look.add_argument("-t", "--theme", choices=list(THEMES), default="green", metavar="THEME",
@@ -157,13 +160,20 @@ def main(argv: list[str] | None = None) -> int:
     out = Renderer(theme=args.theme, speed=args.rate, color=color,
                    highlight=not args.no_highlight)
     try:
-        for line in stream:
-            out.line(line)
+        try:
+            for line in stream:
+                out.line(line)
+        except KeyboardInterrupt:
+            out.close()
+            if not args.no_ending:
+                try:
+                    for line in ending(rng):
+                        out.line(line)
+                except KeyboardInterrupt:  # a second Ctrl+C skips the rest
+                    pass
+                out.close()
+            return 130
         out.close()
-    except KeyboardInterrupt:
-        out.close()
-        out.line("")  # TODO: dramatic "CONNECTION TERMINATED" exit
-        return 130
     except OSError as exc:
         # Reader went away, e.g. `gunk | head`. Windows reports this as EINVAL.
         if not isinstance(exc, BrokenPipeError) and exc.errno not in (errno.EPIPE, errno.EINVAL):
