@@ -110,7 +110,7 @@ or when the `NO_COLOR` environment variable is set.
 |---|---|
 | `code` | Fake source code in C, Python or assembly. |
 | `logs` | Timestamped intrusion logs that play out short "operations". |
-| `hex` | `xxd`-style hex dumps of random bytes. |
+| `hex` | Hex dumps of made-up memory and files, with secrets hidden in the noise. |
 | `progress` | `DECRYPTING [####      ] 40%` progress bars. |
 | `mix` | Random bursts of every style (default). |
 
@@ -181,10 +181,32 @@ Timestamps come from a simulated clock, not the real one, so `--seed` still repe
 exactly. Downloads move the clock forward by their length, and the trace percentage
 only rises within an operation.
 
-### `hex` and `progress`
+### `hex`
 
-Basic versions for now: random bytes in `xxd` layout, and progress bars that
-print one line per step.
+Each dump is either a "file" or a "memory region" of a made-up process:
+
+```
+[*] Reading vault_91.bin (224 bytes): PE executable
+00000000  4d 5a 90 00 03 00 00 00  77 e3 25 80 29 74 b8 83  |MZ......w.%.)t..|
+...
+00000050  b0 ca 3e 45 59 45 53 20  4f 4e 4c 59 00 f0 16 fe  |..>EYES ONLY....|
+000000e0
+[+] 1 string found: "EYES ONLY"
+```
+
+- **Files** start with a real file signature (ELF, PE, PNG, ZIP, SQLite or gzip)
+  and count offsets from 0.
+- **Memory regions** (heap, stack, mmap, ...) use 64-bit addresses like `0x7f2f23775000`.
+- The bytes are random, mixed with zero padding, filler patterns like `DEADBEEF`
+  and readable strings such as "TOP SECRET", "launch_codes.dat" and fake hostnames.
+- Two layouts, picked per dump: `xxd` and `hexdump -C`. Like the real `hexdump -C`,
+  repeated rows fold into a single `*`.
+- A summary after each dump lists the strings found, or reports high entropy:
+  "encrypted?".
+
+### `progress`
+
+A basic version for now: progress bars that print one line per step.
 
 ## Project layout
 
@@ -234,10 +256,11 @@ In PowerShell, set `$env:PYTHONPATH = "src"` first. If you installed with
 - Command line: help screen, grouped options, input checks, clean exit on Ctrl+C and pipes
 - `code` style: C, Python and assembly
 - `logs` style: timestamped operations
+- `hex` style: file and memory dumps in two layouts
 
 **Next**
 
-- `hex`: highlighted "interesting" bytes, readable strings hidden in the dump
+- `hex`: highlight the hidden strings in colour
 - `progress`: bars that redraw in place instead of printing a new line per step
 - Highlight key words such as ACCESS GRANTED in bold or a different colour
 - A dramatic "CONNECTION TERMINATED" ending on Ctrl+C
