@@ -138,7 +138,7 @@ In a terminal, important words stand out from the theme colour:
 | `logs` | Timestamped intrusion logs that play out short "operations". |
 | `hex` | Hex dumps of made-up memory and files, with secrets hidden in the noise. |
 | `progress` | Animated progress bars, spinner checklists and key crackers. |
-| `mix` | Random bursts of every style (default). |
+| `mix` | Random bursts of every style (default). Code always plays out whole functions before switching. |
 
 ### Examples
 
@@ -293,6 +293,10 @@ tests/
 The new style then works with `--style` and appears in `--help`, `--list-styles`
 and `mix` automatically. Take all randomness from `self.rng` so `--seed` keeps working.
 
+By default `mix` may switch away after any finished line. To keep pieces whole
+(the code style keeps each function together), override `units()` to yield
+lists of lines that belong together.
+
 ## Running the tests
 
 The tests use [pytest](https://pytest.org):
@@ -316,7 +320,8 @@ In PowerShell, set `$env:PYTHONPATH = "src"` first. If you installed with
 - `progress` style: animated bars, checklists and brute-force counters
 - Highlighting: keywords, hidden strings in hex dumps, faint code comments
 - CONNECTION TERMINATED ending on Ctrl+C
+- `mix` mode plays code out in whole functions
 
-**Next**
+**Ideas**
 
-- In `mix` mode, let code play out whole functions instead of cutting them off mid-way
+- Let `mix` keep other styles' pieces whole too: a full log operation or hex dump per burst

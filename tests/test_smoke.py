@@ -240,3 +240,28 @@ def test_close_resets_colour_and_finishes_a_cut_off_line():
     r._mid_line = True  # as if Ctrl+C hit while a line was being typed
     r.close()
     assert out.getvalue() == RESET + "\n"
+
+
+def test_mix_never_cuts_a_function_short():
+    import itertools, random, re
+    from gunk.cli import mixed
+    start = re.compile(r"^\S.*\) \{$")  # a C function signature at column 0
+    functions = 0
+    for seed in range(30):
+        inside = False
+        for line in itertools.islice(mixed(random.Random(seed), flavor="c"), 3000):
+            if inside:
+                assert line.startswith("    ") or line == "}", f"seed {seed}: cut off by {line!r}"
+                inside = line != "}"
+            elif start.match(line):
+                inside, functions = True, functions + 1
+    assert functions > 100
+
+
+def test_code_units_hold_whole_functions():
+    import itertools, random
+    from gunk.generators.code import CodeGenerator
+    for seed in range(50):
+        for unit in itertools.islice(CodeGenerator(random.Random(seed), flavor="c").units(), 30):
+            text = "\n".join(unit)
+            assert text.count("{") == text.count("}") and text.count("{") > 0

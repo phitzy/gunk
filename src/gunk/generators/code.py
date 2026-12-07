@@ -33,6 +33,10 @@ COMMENTS = [
 ]
 
 
+# Marks the gap between two functions: the only places mix mode may cut away.
+_BREAK = object()
+
+
 class CodeGenerator(Generator):
     """Picks a language flavor per 'file' and emits a header plus several functions."""
 
@@ -44,11 +48,28 @@ class CodeGenerator(Generator):
         self.flavor = flavor  # None = random flavor per file
 
     def lines(self) -> Iterator[str]:
+        for item in self._stream():
+            if item is not _BREAK:
+                yield item
+
+    def units(self) -> Iterator[list[str]]:
+        """One whole function per unit; a file's header travels with its first function."""
+        unit: list[str] = []
+        for item in self._stream():
+            if item is _BREAK:
+                yield unit
+                unit = []
+            else:
+                unit.append(item)
+
+    def _stream(self) -> Iterator[str | object]:
+        """Every line, plus a _BREAK marker wherever mix mode may switch away."""
         flavors = {"c": self._c_file, "python": self._py_file, "asm": self._asm_file}
         while True:
             flavor = self.flavor or self.rng.choices(list(flavors), weights=[5, 3, 2])[0]
             yield from flavors[flavor]()
             yield ""
+            yield _BREAK
 
     # ------------------------------------------------------------------ helpers
     def _num(self) -> str:
@@ -89,7 +110,9 @@ class CodeGenerator(Generator):
         if r.random() < 0.5:
             yield from self._c_struct()
             yield ""
-        for _ in range(r.randint(1, 3)):
+        for i in range(r.randint(1, 3)):
+            if i:
+                yield _BREAK
             yield from self._c_function()
             yield ""
 
@@ -165,7 +188,9 @@ class CodeGenerator(Generator):
         yield ""
         yield f"TARGET = ({vocab.fake_ip(r)!r}, {r.choice(PORTS)})"
         yield f"KEY = bytes.fromhex({vocab.fake_hex(r, 12)!r})"
-        for _ in range(r.randint(1, 3)):
+        for i in range(r.randint(1, 3)):
+            if i:
+                yield _BREAK
             yield ""
             yield ""
             yield from self._py_function()
@@ -223,7 +248,9 @@ class CodeGenerator(Generator):
         yield f"global _{vocab.identifier(r)}"
         yield ""
         regs = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "r8", "r9", "r12"]
-        for _ in range(r.randint(2, 4)):
+        for i in range(r.randint(2, 4)):
+            if i:
+                yield _BREAK
             label = vocab.identifier(r)
             yield f"_{label}:"
             for _ in range(r.randint(3, 8)):

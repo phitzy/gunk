@@ -84,3 +84,12 @@ class Generator:
 
     def lines(self) -> Iterator[str]:
         raise NotImplementedError
+
+    def units(self) -> Iterator[list[str]]:
+        """Lines grouped into pieces that mix mode won't split, e.g. a whole function.
+
+        Default: every line is its own unit, so mix mode may cut anywhere (except
+        mid-animation; see mixed() in cli.py). Override to keep things together.
+        """
+        for line in self.lines():
+            yield [line]

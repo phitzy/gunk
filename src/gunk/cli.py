@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from gunk import __version__
 from gunk.ending import ending
 from gunk.generators import REGISTRY, Generator
-from gunk.generators.base import take_lines
+from gunk.generators.base import Frame, take_lines
 from gunk.generators.code import CodeGenerator
 from gunk.render import THEMES, Renderer
 
@@ -131,11 +131,22 @@ def make_generator(name: str, rng: random.Random, flavor: str | None) -> Generat
 
 
 def mixed(rng: random.Random, flavor: str | None = None) -> Iterator[str]:
-    """Switch between generators in random-length bursts."""
-    gens = {name: make_generator(name, rng, flavor).lines() for name in REGISTRY}
+    """Switch between generators in random-length bursts.
+
+    Each burst aims for 4-15 finished lines, but always completes the unit it's
+    in (e.g. a whole function) and never stops mid-animation.
+    """
+    gens = {name: make_generator(name, rng, flavor).units() for name in REGISTRY}
     names = list(gens)
     while True:
-        yield from take_lines(gens[rng.choice(names)], rng.randint(4, 15))
+        units = gens[rng.choice(names)]
+        target = rng.randint(4, 15)
+        count = 0
+        for unit in units:
+            yield from unit
+            count += sum(not isinstance(line, Frame) for line in unit)
+            if count >= target and unit and not isinstance(unit[-1], Frame):
+                break
 
 
 def main(argv: list[str] | None = None) -> int:
