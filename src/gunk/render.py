@@ -96,17 +96,25 @@ class Renderer:
         """
         pieces = highlight.segments(text) if self.highlight else [(text, None)]
         styled = any(style for _, style in pieces)
+        typing = typed and self.speed > 0
+        if typing:
+            # Pace against a deadline rather than sleeping a fixed time per character,
+            # so the cost of writing and flushing doesn't slow the rate below --rate.
+            delay = 1.0 / self.speed
+            due = time.perf_counter()
         if self.prefix:
             self.stream.write(self.prefix)
         for chunk, style in pieces:
             if style:
                 self.stream.write(highlight.STYLES[style])
-            if typed and self.speed > 0:
-                delay = 1.0 / self.speed
+            if typing:
                 for ch in chunk:
                     self.stream.write(ch)
-                    self.stream.flush()
-                    time.sleep(delay)
+                    due += delay
+                    ahead = due - time.perf_counter()
+                    if ahead > 0:  # behind schedule: keep writing without a pause
+                        self.stream.flush()
+                        time.sleep(ahead)
             else:
                 self.stream.write(chunk)
             if style:  # back to the plain theme colour
