@@ -43,17 +43,20 @@ class LogGenerator(Generator):
     description = "scrolling [+] status and intrusion log lines"
 
     def __init__(self, rng: random.Random) -> None:
+        """Start the simulated clock at a random time of day."""
         super().__init__(rng)
         self._ms = rng.randrange(24 * 3600 * 1000)  # simulated clock, ms since midnight
         self._trace = 0  # % the 'target' has traced us; only rises within an operation
 
     def lines(self) -> Iterator[str]:
+        """Yield operations forever, separated by blank lines."""
         while True:
             yield from self._operation()
             yield ""
 
     # --------------------------------------------------------------- plumbing
     def _stamp(self) -> str:
+        """Move the simulated clock on by a few milliseconds and return it as HH:MM:SS.mmm."""
         self._ms = (self._ms + self.rng.randint(3, 900)) % (24 * 3600 * 1000)
         s, ms = divmod(self._ms, 1000)
         m, s = divmod(s, 60)
@@ -65,26 +68,33 @@ class LogGenerator(Generator):
         self._ms = (self._ms + int(seconds * 1000)) % (24 * 3600 * 1000)
 
     def _bump_trace(self, low: int, high: int) -> int:
+        """Raise the trace level to a random value from `low` to `high` (always up, max 99)."""
         self._trace = min(99, max(self._trace + 1, self.rng.randint(low, high)))
         return self._trace
 
     def _log(self, tag: str, msg: str) -> str:
+        """A timestamped log line: `[time] TAG    message`."""
         return f"[{self._stamp()}] {tag:<6} {msg}"
 
     def _ok(self, msg: str) -> str:
+        """A success line, tagged [+]."""
         return self._log("[+]", msg)
 
     def _info(self, msg: str) -> str:
+        """An information line, tagged [*]."""
         return self._log("[*]", msg)
 
     def _warn(self, msg: str) -> str:
+        """A warning line, tagged [!]."""
         return self._log("[!]", msg)
 
     def _fail(self, msg: str) -> str:
+        """A failure line, tagged [-]."""
         return self._log("[-]", msg)
 
     # ---------------------------------------------------------------- scenes
     def _operation(self) -> Iterator[str]:
+        """One operation: recon, port scan, break-in, 1-3 extra scenes, then disconnect."""
         r = self.rng
         host, ip = vocab.fake_host(r), vocab.fake_ip(r)
         self._trace = 0
@@ -97,6 +107,7 @@ class LogGenerator(Generator):
         yield from self._disconnect()
 
     def _recon(self, host: str, ip: str) -> Iterator[str]:
+        """Resolve the target and route through a chain of proxies."""
         r = self.rng
         yield self._info(f"Resolving {host}...")
         yield self._ok(f"Target acquired: {host} ({ip})")
@@ -122,6 +133,7 @@ class LogGenerator(Generator):
         return r.choice(open_ports)
 
     def _breach(self, port: int) -> Iterator[str]:
+        """Failed attempts on `port`, sometimes raising the trace level, then ACCESS GRANTED."""
         r = self.rng
         techniques = r.sample(TECHNIQUES, r.randint(2, 4))
         for tech in techniques[:-1]:
@@ -133,6 +145,7 @@ class LogGenerator(Generator):
         yield self._ok(f"ACCESS GRANTED: {SERVICES[port]} shell on port {port}")
 
     def _crack(self) -> Iterator[str]:
+        """Crack a hash: a few misses, then the key."""
         r = self.rng
         digest = vocab.fake_hex(r, 16)
         yield self._info(f"Cracking hash {digest}...")
@@ -142,6 +155,7 @@ class LogGenerator(Generator):
         yield self._ok(f"Key found: {'*' * r.randint(8, 16)}")
 
     def _exfil(self) -> Iterator[str]:
+        """Download 1-3 files, moving the clock on by each transfer's time."""
         r = self.rng
         for _ in range(r.randint(1, 3)):
             path = f"{r.choice(DIRS)}/{r.choice(FILES)}{r.choice(EXTS)}"
@@ -161,6 +175,7 @@ class LogGenerator(Generator):
             yield self._log("", f"{daemon}: {msg}")
 
     def _pivot(self) -> Iterator[str]:
+        """Move on to another machine inside the target network."""
         r = self.rng
         host = vocab.fake_host(r)
         yield self._info(f"Pivoting to internal node {host}...")
@@ -169,6 +184,7 @@ class LogGenerator(Generator):
         yield self._ok(f"Foothold established on {host}")
 
     def _disconnect(self) -> Iterator[str]:
+        """Wrap up: maybe wipe the logs, maybe a near-miss on the trace, then disconnect."""
         r = self.rng
         if r.random() < 0.6:
             yield self._info("Covering tracks: wiping logs...")

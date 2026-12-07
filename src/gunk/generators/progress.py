@@ -33,6 +33,7 @@ class ProgressGenerator(Generator):
     description = "animated progress bars, spinners and key crackers"
 
     def lines(self) -> Iterator[str]:
+        """Yield scenes forever, sometimes separated by blank lines."""
         r = self.rng
         scenes = [self._bar, self._bar, self._checklist, self._bruteforce]
         while True:
@@ -42,6 +43,7 @@ class ProgressGenerator(Generator):
 
     # ------------------------------------------------------------- progress bar
     def _bar(self) -> Iterator[str]:
+        """A progress bar from 0 to 100%. It may fail once and retry, or hang at 99%."""
         r = self.rng
         label = f"{r.choice(TASKS)} {r.choice(TARGETS)}"
         fill, empty = r.choice(BAR_STYLES)
@@ -50,11 +52,13 @@ class ProgressGenerator(Generator):
         speed = total / r.uniform(3, 30)  # units per simulated second
 
         def render(pct: float, note: str) -> str:
+            """The bar line at `pct` percent, followed by `note`."""
             filled = int(BAR_WIDTH * pct / 100)
             bar = fill * filled + empty * (BAR_WIDTH - filled)
             return f"{label:<30} [{bar}] {pct:5.1f}%  {note}"
 
         def eta(pct: float) -> str:
+            """Size done, total size and time left, at `pct` percent."""
             secs = int(total * (100 - pct) / 100 / speed)
             return f"{total * pct / 100:7.1f}/{total:.1f} {unit}  ETA {secs // 60:02d}:{secs % 60:02d}"
 
@@ -79,6 +83,7 @@ class ProgressGenerator(Generator):
 
     # ---------------------------------------------------------------- checklist
     def _checklist(self) -> Iterator[str]:
+        """A header, then 3-6 numbered steps that each spin before showing a status."""
         r = self.rng
         yield f"[*] {r.choice(['Deploying', 'Arming', 'Staging', 'Initialising'])} " \
               f"{r.choice(vocab.ADJECTIVES)} {r.choice(vocab.NOUNS)} on {vocab.fake_host(r)}"
@@ -95,6 +100,7 @@ class ProgressGenerator(Generator):
 
     # ------------------------------------------------------------- brute force
     def _bruteforce(self) -> Iterator[str]:
+        """Random keys flicker past with a rising count until there's a MATCH."""
         r = self.rng
         bits = r.choice([32, 40, 48])
         space = 2 ** bits

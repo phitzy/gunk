@@ -47,10 +47,12 @@ class _HelpFormatter(argparse.RawDescriptionHelpFormatter):
     """Keep our hand-formatted description/epilog, and give options a wider column."""
 
     def __init__(self, prog: str) -> None:
+        """Cap the width at 100 columns so the help stays readable on wide terminals."""
         super().__init__(prog, max_help_position=30, width=min(100, _term_width()))
 
 
 def _term_width() -> int:
+    """The terminal's width in columns, or 80 when there is no terminal (e.g. output is piped)."""
     try:
         return os.get_terminal_size().columns
     except OSError:
@@ -58,6 +60,7 @@ def _term_width() -> int:
 
 
 def _non_negative_int(text: str) -> int:
+    """argparse type: a whole number, 0 or more."""
     try:
         value = int(text)
     except ValueError:
@@ -68,6 +71,7 @@ def _non_negative_int(text: str) -> int:
 
 
 def _non_negative_float(text: str) -> float:
+    """argparse type: any number, 0 or more."""
     try:
         value = float(text)
     except ValueError:
@@ -78,6 +82,7 @@ def _non_negative_float(text: str) -> float:
 
 
 def _styles_table() -> str:
+    """The styles and their descriptions as an aligned table, for --help and --list-styles."""
     rows = [(name, cls.description) for name, cls in REGISTRY.items()]
     rows.append(("mix", "random bursts of every style (default)"))
     width = max(len(name) for name, _ in rows)
@@ -85,6 +90,7 @@ def _styles_table() -> str:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the argument parser: options in four groups, then styles and examples."""
     p = argparse.ArgumentParser(
         prog=PROG,
         description=DESCRIPTION,
@@ -125,6 +131,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def make_generator(name: str, rng: random.Random, flavor: str | None) -> Generator:
+    """Create the generator for a style. `flavor` only applies to the code style."""
     if name == "code":
         return CodeGenerator(rng, flavor=flavor)
     return REGISTRY[name](rng)
@@ -150,6 +157,11 @@ def mixed(rng: random.Random, flavor: str | None = None) -> Iterator[str]:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run gunk and return the exit code.
+
+    0: finished, or the reader of a pipe went away. 130: stopped with Ctrl+C.
+    Bad options make argparse exit with code 2 before this returns.
+    """
     parser = build_parser()
     args = parser.parse_args(argv)
 

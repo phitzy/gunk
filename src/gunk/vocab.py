@@ -21,14 +21,17 @@ _TLDS = ["example", "invalid"]  # RFC 2606
 
 
 def fake_ip(rng: random.Random) -> str:
+    """A random IP address from the RFC 5737 documentation ranges."""
     return f"{rng.choice(_DOC_NETS)}.{rng.randint(1, 254)}"
 
 
 def fake_host(rng: random.Random) -> str:
+    """A random hostname such as `proxy-07.example`, under a reserved top-level domain."""
     return f"{rng.choice(NOUNS)}-{rng.randint(1, 99):02d}.{rng.choice(_TLDS)}"
 
 
 def fake_hex(rng: random.Random, n_bytes: int = 16) -> str:
+    """`n_bytes` random bytes as a lowercase hex string."""
     return "".join(f"{rng.randrange(256):02x}" for _ in range(n_bytes))
 
 
@@ -42,5 +45,6 @@ def gerund(verb: str) -> str:
 
 
 def identifier(rng: random.Random) -> str:
+    """A function-style name such as `bypass_firewall`."""
     # TODO: add camelCase / SCREAMING_CASE variants
     return f"{rng.choice(VERBS)}_{rng.choice(NOUNS)}"

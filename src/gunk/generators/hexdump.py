@@ -44,12 +44,14 @@ class HexdumpGenerator(Generator):
     description = "hex dumps of memory and files, with secrets in the noise"
 
     def lines(self) -> Iterator[str]:
+        """Yield dumps forever, separated by blank lines."""
         while True:
             yield from self._dump()
             yield ""
 
     # ----------------------------------------------------------------- a dump
     def _dump(self) -> Iterator[str]:
+        """One dump: a header line, the rows, then a summary of the strings found."""
         r = self.rng
         size = r.randrange(8, 48) * ROW
         if r.random() < 0.5:
@@ -102,12 +104,14 @@ class HexdumpGenerator(Generator):
     # ---------------------------------------------------------------- layouts
     @staticmethod
     def _char(b: int) -> str:
+        """How a byte appears in the text column: itself if printable ASCII, otherwise '.'."""
         return chr(b) if 32 <= b < 127 else "."
 
     def _row(self, address: str, data: bytes, off: int, secret: set[int],
              sep: Callable[[int], str], ascii_open: str, ascii_close: str) -> Text:
         """One dump row; bytes that hold a hidden string are marked 'secret' in both columns."""
         def style(j: int) -> str | None:
+            """'secret' if byte `j` of this row is part of a hidden string, else None."""
             return "secret" if off + j in secret else None
 
         parts: list[tuple[str, str | None]] = [(address, None)]
@@ -121,6 +125,7 @@ class HexdumpGenerator(Generator):
         return compose(parts)
 
     def _xxd(self, data: bytes, base: int, secret: set[int]) -> Iterator[str]:
+        """Rows in xxd layout: bytes in pairs, then the text column."""
         width = 12 if base else 8
         for off in range(0, len(data), ROW):
             # bytes in pairs: "4d5a 9000 ..."
@@ -128,6 +133,7 @@ class HexdumpGenerator(Generator):
                             lambda j: " " if j % 2 else "", "  ", "")
 
     def _hexdump_c(self, data: bytes, base: int, secret: set[int]) -> Iterator[str]:
+        """Rows in `hexdump -C` layout: repeated rows fold into '*'; end offset last."""
         width = 12 if base else 8
         prev = None
         folded = False

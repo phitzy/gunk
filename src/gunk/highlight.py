@@ -27,6 +27,7 @@ STYLES = {
 
 
 def _words(*words: str) -> str:
+    """A regex that matches any of `words` exactly."""
     return "|".join(re.escape(w) for w in words)
 
 

@@ -1,3 +1,5 @@
+"""The output styles. REGISTRY maps each --style name to its generator class."""
+
 from __future__ import annotations
 
 from gunk.generators.base import Generator

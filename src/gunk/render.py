@@ -17,8 +17,18 @@ RESET = "\033[0m"
 
 
 class Renderer:
+    """Writes lines to a stream, usually the terminal.
+
+    Handles the theme colour, highlighting, the typing effect and in-place
+    animation frames. Colour and highlighting only apply when the stream is
+    a terminal; files and pipes get plain text and no animation frames.
+    """
+
     def __init__(self, theme: str = "green", speed: float = 0.0, color: bool = True,
                  stream=None, highlight: bool = True) -> None:
+        """`speed` is the typing rate in characters per second (0 = instant).
+        `stream` defaults to sys.stdout, looked up when the Renderer is made.
+        """
         stream = stream if stream is not None else sys.stdout
         self.tty = stream.isatty()
         self.color = color and self.tty
@@ -30,6 +40,9 @@ class Renderer:
         self._mid_line = False  # True while a line is being typed out
 
     def line(self, text: str) -> None:
+        """Write one line. A Frame is drawn over the current line, or skipped outside
+        a terminal. Anything else is typed out and ends the line.
+        """
         if isinstance(text, Frame):
             self._frame(text)
             return
@@ -59,6 +72,7 @@ class Renderer:
 
     # ------------------------------------------------------------- internals
     def _frame(self, frame: Frame) -> None:
+        """Draw a frame in place and pause for its delay. Does nothing outside a terminal."""
         if not self.tty:  # files and pipes only get finished lines
             return
         self._overwrite(frame)
@@ -66,6 +80,7 @@ class Renderer:
         time.sleep(frame.delay)
 
     def _overwrite(self, text: str) -> None:
+        """Go back to the start of the line and write `text` over what's there."""
         # Pad with spaces rather than an erase-line code, so leftovers from a
         # longer previous frame vanish on any terminal.
         pad = " " * max(0, self._frame_len - len(text))
@@ -75,6 +90,10 @@ class Renderer:
         self._frame_len = len(text) if isinstance(text, Frame) else 0
 
     def _write(self, text: str, typed: bool) -> None:
+        """Write `text` in the theme colour with highlights.
+
+        If `typed` and a typing rate is set, write one character at a time.
+        """
         pieces = highlight.segments(text) if self.highlight else [(text, None)]
         styled = any(style for _, style in pieces)
         if self.prefix:

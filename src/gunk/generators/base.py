@@ -1,3 +1,7 @@
+"""Building blocks shared by all generators: the Generator base class, the
+Text and Frame line types, and helpers for building and counting lines.
+"""
+
 from __future__ import annotations
 
 import random
@@ -16,6 +20,7 @@ class Text(str):
     spans: tuple[Span, ...]
 
     def __new__(cls, text: str, spans: Iterable[Span] = ()) -> Text:
+        """Make a Text from `text` and its style spans."""
         obj = super().__new__(cls, text)
         obj.spans = tuple(spans)
         return obj
@@ -33,6 +38,7 @@ class Frame(Text):
     delay: float
 
     def __new__(cls, text: str, delay: float = 0.05, spans: Iterable[Span] = ()) -> Frame:
+        """Make a Frame that stays on screen for `delay` seconds before the next line."""
         obj = super().__new__(cls, text, spans)
         obj.delay = delay
         return obj
@@ -80,9 +86,11 @@ class Generator:
     description: str = ""
 
     def __init__(self, rng: random.Random) -> None:
+        """Keep the random source. Take all randomness from self.rng so --seed repeats runs."""
         self.rng = rng
 
     def lines(self) -> Iterator[str]:
+        """Yield lines forever: plain str, Text for styled lines, Frame for animation steps."""
         raise NotImplementedError
 
     def units(self) -> Iterator[list[str]]:
